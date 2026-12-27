@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CustomsNote — Box-by-box packing list for international moves</title>
+<meta name="description" content="A box-by-box inventory ledger for customs and moving-company paperwork when you relocate internationally. No account, data stays on your device.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14532d">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;background:#f4f7f4;color:#1c2a1e;line-height:1.55}
+.wrap{max-width:860px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{font-size:26px;margin:8px 0 2px}
+.tagline{color:#47604c;margin:0 0 10px}
+.card{background:#fff;border:1px solid #d8e2d8;border-radius:14px;padding:16px;margin:14px 0}
+.warn-banner{background:#fff8e6;border:1px solid #e6cf8a;border-radius:12px;padding:12px 14px;font-size:14px}
+label{display:block;font-size:13px;color:#47604c;margin:8px 0 3px}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid #b9c9ba;border-radius:9px;font-size:15px;background:#fff;color:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 14px}
+button,.btn{display:inline-block;padding:10px 16px;border-radius:10px;border:1px solid #14532d;background:#14532d;color:#fff;font-size:15px;cursor:pointer;text-decoration:none;text-align:center;white-space:normal;word-break:break-word}
+button.secondary,.btn.secondary{background:#fff;color:#14532d}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.small{padding:6px 12px;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row>*{flex:0 1 auto}
+.notice{display:none;border-radius:10px;padding:10px 14px;margin:12px 0;background:#e8f3e8;border:1px solid #a9c8ab}
+.notice.err{background:#fdecec;border-color:#e5a3a3}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid #e2eae2;padding:7px 6px;text-align:left;vertical-align:top;word-break:break-word}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;background:#e8f3e8;border:1px solid #a9c8ab;font-size:12px;margin:2px 4px 2px 0;white-space:normal}
+.chip.alert{background:#fff3d6;border-color:#e6cf8a}
+ul.warn{margin:6px 0;padding-left:20px}
+.muted{color:#5b7260;font-size:13px}
+footer{font-size:13px;color:#5b7260;margin:24px 0}
+#printArea{display:none}
+@media print{
+ body{background:#fff}
+ .wrap>*{display:none!important}
+ #printArea{display:block!important;max-width:none}
+ #printArea table{font-size:12px}
+ .sig{margin-top:36px;display:flex;gap:40px}
+ .sig div{flex:1;border-top:1px solid #333;padding-top:6px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><h1>CustomsNote</h1><p class="tagline" id="tagline"></p></div>
+ <div class="row">
+  <div><label for="langSel" id="langLabel"></label>
+  <select id="langSel" style="width:auto">
+   <option value="en">English</option><option value="de">Deutsch</option>
+   <option value="ko">한국어</option><option value="ja">日本語</option>
+   <option value="es">Español</option><option value="zh">简体中文</option>
+  </select></div>
+  <div><label for="curSel" id="curLabel"></label>
+  <select id="curSel" style="width:auto">
+   <option>JPY</option><option>USD</option><option>EUR</option><option>GBP</option>
+   <option>KRW</option><option>CNY</option><option>CHF</option><option>CAD</option><option>AUD</option>
+  </select></div>
+ </div>
+</header>
+<div class="warn-banner" id="disclaimer"></div>
+<div class="notice" id="notice" role="status"></div>
+
+<section class="card" id="summaryCard">
+ <div class="row" style="justify-content:space-between">
+  <strong id="freeInfo"></strong><span class="muted" id="thresholdNote"></span>
+ </div>
+ <h3 id="totalsTitle"></h3>
+ <div id="totals"></div>
+ <h3 id="checkTitle"></h3>
+ <div id="warnings"></div>
+</section>
+
+<section class="card">
+ <h3 id="formTitle"></h3>
+ <form id="itemForm">
+ <div class="grid">
+  <div><label for="fBox" data-l="boxNo"></label><input id="fBox" autocomplete="off" placeholder="1"></div>
+  <div><label for="fRoom" data-l="room"></label><input id="fRoom" autocomplete="off"></div>
+  <div><label for="fCat" data-l="category"></label><select id="fCat"></select></div>
+  <div><label for="fName" data-l="itemName"></label><input id="fName" autocomplete="off" required></div>
+  <div><label for="fQty" data-l="qty"></label><input id="fQty" type="number" min="1" step="1" value="1"></div>
+  <div><label for="fCond" data-l="condition"></label><select id="fCond">
+    <option value="used" data-l="used"></option><option value="new" data-l="newCond"></option></select></div>
+  <div><label for="fYear" data-l="acquiredYear"></label><input id="fYear" type="number" min="1900" max="2100" step="1"></div>
+  <div><label for="fUsedVal" data-l="usedValue"></label><input id="fUsedVal" type="number" min="0" step="any"></div>
+  <div><label for="fReplVal" data-l="replValue"></label><input id="fReplVal" type="number" min="0" step="any"></div>
+  <div><label for="fSerial" data-l="serial"></label><input id="fSerial" autocomplete="off"></div>
+  <div><label for="fProof" data-l="proof"></label><select id="fProof">
+    <option value="none" data-l="proofNone"></option>
+    <option value="receipt" data-l="proofReceipt"></option>
+    <option value="photo" data-l="proofPhoto"></option></select></div>
+  <div><label for="fDiv" data-l="division"></label><select id="fDiv"></select></div>
+  <div><label for="fMemo" data-l="memo"></label><input id="fMemo" autocomplete="off"></div>
+ </div>
+ <div class="row" style="margin-top:14px">
+  <button type="submit" id="saveBtn"></button>
+  <button type="button" class="secondary" id="cancelEditBtn" style="display:none"></button>
+ </div>
+ </form>
+</section>
+
+<section class="card">
+ <div class="grid">
+  <div><label for="searchBox" data-l="search"></label><input id="searchBox" autocomplete="off"></div>
+  <div><label for="filterDiv" data-l="filterDivision"></label><select id="filterDiv"></select></div>
+ </div>
+ <div id="list" style="margin-top:12px"></div>
+</section>
+
+<section class="card">
+ <div class="row">
+  <button type="button" id="printBtn"></button>
+  <button type="button" class="secondary" id="csvBtn"></button>
+  <button type="button" class="secondary" id="csvBulkBtn"></button>
+  <button type="button" class="secondary" id="proofPrintBtn"></button>
+  <button type="button" class="secondary" id="exportBtn"></button>
+  <label class="btn secondary" for="importFile" id="importLabel" style="margin:0"></label>
+  <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+ </div>
+ <p class="muted" id="proFeatureNote"></p>
+</section>
+
+<section class="card" id="proCard">
+ <h3 id="proTitle"></h3>
+ <p id="proHint"></p>
+ <p><a href="#" id="alreadyHaveKey"></a></p>
+ <div class="row">
+  <input id="licenseKey" style="flex:1;min-width:200px;width:auto" autocomplete="off">
+  <button type="button" id="activateBtn"></button>
+  <a class="btn" id="buyLink" href="#" target="_blank" rel="noopener"></a>
+ </div>
+ <p class="muted" id="buyNote"></p>
+</section>
+
+<footer id="footer"></footer>
+<div id="printArea"></div>
+</div>
+<script>
+"use strict";
+/* Polar config: fill in the real values before launch. Empty strings mean
+   "not configured yet": the buy button is disabled, the key field still shows. */
+const CONFIG={
+  polarOrganizationId:"892166d6-4334-4f30-aa8c-cae260cc3d3a",
+  polarBenefitId:"28d93638-0511-43dd-a9f7-d95fbc1bba34",
+  polarPurchaseUrl:"https://buy.polar.sh/polar_cl_162LPTd3wBoEiLOTfZNELMimCkqVkwzOZQvv51bshSZ",
+  freeBoxLimit:10,
+  freeItemLimit:100
+};
+const CATEGORIES=["electronics","furniture","kitchen","clothing","booksMedia","documents","valuables","sportsHobby","babyKids","other"];
+const DIVISIONS=["accompanied","main","later","taxable","notship"];
+const I18N={
+en:{tagline:"A box-by-box inventory ledger for customs and moving-company paperwork.",
+disclaimer:"Important: CustomsNote only helps you record and total your belongings. It does not decide whether anything is duty-free or how customs will treat it. Always check the official rules and the exact form your customs office or moving company requires before submitting.",
+hintEmpty:"No items yet. Start with box 1: add each item with its used value, whether it is new or used, and which shipment it travels in. The checks above will flag anything a customs or mover form usually asks for but is still missing.",
+addItem:"Add item",editItem:"Edit item",save:"Save",cancel:"Cancel",edit:"Edit",delete:"Delete",
+boxNo:"Box no.",room:"Room",category:"Category",itemName:"Item name",qty:"Qty",
+condition:"New / used",used:"Used",newCond:"New",acquiredYear:"Year acquired",
+usedValue:"Used value (each)",replValue:"Replacement value for insurance (each)",
+serial:"Serial number",proof:"Proof",proofReceipt:"Receipt",proofPhoto:"Photo",proofNone:"None",
+division:"Shipment division",divUnset:"(not set)",divAccompanied:"Accompanied baggage",
+divMain:"Main shipment",divLater:"Sent later",divTaxable:"Listed separately as taxable",divNotShip:"Not shipping",
+memo:"Memo",currency:"Currency",language:"Language",search:"Search items",filterDivision:"Filter by division",
+all:"All",totals:"Totals",byDivision:"By division",byBox:"By box",grandTotal:"Grand total",
+itemsCount:"items",boxesCount:"boxes",checkTitle:"Pre-submission checks",
+warnNoValue:"Used value is blank",warnNoDivision:"Shipment division is not set",
+warnNewNoProof:"Marked new but no receipt/photo proof",
+warnHighNoSerial:"High-value electronics without a serial number",warnNoBox:"Box number is blank",
+warnNone:"No missing fields found. Still confirm the official form before submitting.",
+thresholdNote:"High-value threshold for the serial-number check: {amount} {currency} (used value each).",
+printBtn:"Print list",csvBtn:"Download CSV",csvBulkBtn:"CSV per division (Pro)",
+proofPrintBtn:"Print proof checklist (Pro)",exportJson:"Export JSON",importJson:"Import JSON",
+freeInfo:"Free: {boxes}/{boxLimit} boxes, {items}/{itemLimit} items (CSV and print included)",
+proOn:"Pro active: unlimited boxes and items.",
+limitMsg:"Free limit reached (10 boxes / 100 items). Pro removes the limit.",
+proTitle:"CustomsNote Pro (one-time, ¥810)",
+proHint:"Free covers up to 10 boxes and 100 items, including CSV and print. Pro unlocks unlimited boxes/items, one CSV per shipment division, and a printable proof checklist. Your license key arrives by purchase email, works on your other devices too, and cannot be recovered if lost — please keep that email.",
+alreadyHaveKey:"Already have a license key? Tap here",activate:"Activate",buy:"Buy Pro",
+buyUnavailable:"Purchase is not open yet. If you already have a license key, you can enter it here.",
+licenseKeyPh:"License key from your purchase email",
+invalidLicense:"That license key could not be verified.",licenseOk:"Pro activated.",
+licenseUnavailable:"Could not reach the license server. Check your connection and try again.",
+proFeatureNote:"CSV uses the current language for its headers and follows the division filter above.",
+footer:"Your data stays on this device (browser storage) and is never sent to a server; the only network communication is license validation. Clearing browser data deletes it, so export a JSON backup regularly. CustomsNote makes no customs or tax judgments — confirm official requirements and your mover's form yourself.",
+signature:"Signature",dateLabel:"Date",nameLabel:"Name",printTitle:"Packing list by box",
+proofChecklist:"Proof checklist (receipt / photo / serial number)",
+confirmDelete:"Delete this item?",imported:"Imported {count} items.",
+importError:"That file could not be imported. Please choose a CustomsNote JSON export.",
+requiredName:"Please enter an item name.",boxLabel:"Box {box}",noBoxLabel:"(no box number)",
+usedTotal:"Used-value total",replTotal:"Replacement-value total",
+cat_electronics:"Electronics",cat_furniture:"Furniture",cat_kitchen:"Kitchen & appliances",
+cat_clothing:"Clothing & textiles",cat_booksMedia:"Books & media",cat_documents:"Documents",
+cat_valuables:"Valuables",cat_sportsHobby:"Sports & hobby",cat_babyKids:"Baby & kids",cat_other:"Other"},
+de:{tagline:"Ein kartonweises Bestandsbuch für Zoll- und Umzugsspeditionsunterlagen.",
+disclaimer:"Wichtig: CustomsNote hilft nur beim Erfassen und Summieren Ihrer Gegenstände. Es entscheidet nicht, ob etwas zollfrei ist oder wie der Zoll es behandelt. Prüfen Sie vor der Abgabe immer die offiziellen Regeln und das genaue Formular Ihrer Zollstelle oder Spedition.",
+hintEmpty:"Noch keine Einträge. Beginnen Sie mit Karton 1: Tragen Sie jeden Gegenstand mit Zeitwert, neu/gebraucht und Sendungsart ein. Die Prüfung oben zeigt, was auf Zoll- oder Speditionsformularen üblicherweise gefragt wird und noch fehlt.",
+addItem:"Gegenstand hinzufügen",editItem:"Gegenstand bearbeiten",save:"Speichern",cancel:"Abbrechen",edit:"Bearbeiten",delete:"Löschen",
+boxNo:"Karton-Nr.",room:"Raum",category:"Kategorie",itemName:"Bezeichnung",qty:"Anzahl",
+condition:"Neu / gebraucht",used:"Gebraucht",newCond:"Neu",acquiredYear:"Anschaffungsjahr",
+usedValue:"Zeitwert (pro Stück)",replValue:"Wiederbeschaffungswert für Versicherung (pro Stück)",
+serial:"Seriennummer",proof:"Nachweis",proofReceipt:"Beleg/Rechnung",proofPhoto:"Foto",proofNone:"Keiner",
+division:"Sendungsart",divUnset:"(nicht gesetzt)",divAccompanied:"Begleitgepäck",
+divMain:"Hauptsendung",divLater:"Später gesendet",divTaxable:"Gesondert als zollpflichtig aufgeführt",divNotShip:"Wird nicht versendet",
+memo:"Notiz",currency:"Währung",language:"Sprache",search:"Gegenstände suchen",filterDivision:"Nach Sendungsart filtern",
+all:"Alle",totals:"Summen",byDivision:"Nach Sendungsart",byBox:"Nach Karton",grandTotal:"Gesamtsumme",
+itemsCount:"Einträge",boxesCount:"Kartons",checkTitle:"Prüfung vor der Abgabe",
+warnNoValue:"Zeitwert ist leer",warnNoDivision:"Sendungsart ist nicht gesetzt",
+warnNewNoProof:"Als neu markiert, aber kein Beleg/Foto",
+warnHighNoSerial:"Hochwertige Elektronik ohne Seriennummer",warnNoBox:"Kartonnummer ist leer",
+warnNone:"Keine fehlenden Angaben gefunden. Prüfen Sie trotzdem das offizielle Formular vor der Abgabe.",
+thresholdNote:"Schwelle für die Seriennummern-Prüfung bei hochwertiger Elektronik: {amount} {currency} (Zeitwert pro Stück).",
+printBtn:"Liste drucken",csvBtn:"CSV herunterladen",csvBulkBtn:"CSV je Sendungsart (Pro)",
+proofPrintBtn:"Nachweis-Checkliste drucken (Pro)",exportJson:"JSON exportieren",importJson:"JSON importieren",
+freeInfo:"Kostenlos: {boxes}/{boxLimit} Kartons, {items}/{itemLimit} Einträge (CSV und Druck inklusive)",
+proOn:"Pro aktiv: unbegrenzte Kartons und Einträge.",
+limitMsg:"Kostenlose Grenze erreicht (10 Kartons / 100 Einträge). Pro hebt die Grenze auf.",
+proTitle:"CustomsNote Pro (einmalig, ¥810)",
+proHint:"Kostenlos bis 10 Kartons und 100 Einträge, inklusive CSV und Druck. Pro schaltet unbegrenzte Kartons/Einträge, eine CSV je Sendungsart und eine druckbare Nachweis-Checkliste frei. Ihr Lizenzschlüssel kommt per Kauf-E-Mail, funktioniert auch auf Ihren anderen Geräten und kann bei Verlust nicht wiederhergestellt werden — bitte bewahren Sie diese E-Mail auf.",
+alreadyHaveKey:"Sie haben bereits einen Lizenzschlüssel? Hier tippen",activate:"Aktivieren",buy:"Pro kaufen",
+buyUnavailable:"Der Kauf ist noch nicht geöffnet. Wenn Sie bereits einen Lizenzschlüssel haben, können Sie ihn hier eingeben.",
+licenseKeyPh:"Lizenzschlüssel aus Ihrer Kauf-E-Mail",
+invalidLicense:"Dieser Lizenzschlüssel konnte nicht geprüft werden.",licenseOk:"Pro aktiviert.",
+licenseUnavailable:"Der Lizenzserver war nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+proFeatureNote:"Die CSV nutzt die aktuelle Sprache für die Kopfzeilen und folgt dem Filter oben.",
+footer:"Ihre Daten bleiben auf diesem Gerät (Browser-Speicher) und werden nie an einen Server gesendet; die einzige Netzwerkkommunikation ist die Lizenzprüfung. Beim Löschen der Browserdaten gehen sie verloren — exportieren Sie regelmäßig ein JSON-Backup. CustomsNote trifft keine Zoll- oder Steuerentscheidungen — prüfen Sie die offiziellen Anforderungen und das Formular Ihrer Spedition selbst.",
+signature:"Unterschrift",dateLabel:"Datum",nameLabel:"Name",printTitle:"Packliste nach Karton",
+proofChecklist:"Nachweis-Checkliste (Beleg / Foto / Seriennummer)",
+confirmDelete:"Diesen Eintrag löschen?",imported:"{count} Einträge importiert.",
+importError:"Diese Datei konnte nicht importiert werden. Bitte wählen Sie einen CustomsNote-JSON-Export.",
+requiredName:"Bitte eine Bezeichnung eingeben.",boxLabel:"Karton {box}",noBoxLabel:"(ohne Kartonnummer)",
+usedTotal:"Summe Zeitwert",replTotal:"Summe Wiederbeschaffungswert",
+cat_electronics:"Elektronik",cat_furniture:"Möbel",cat_kitchen:"Küche & Geräte",
+cat_clothing:"Kleidung & Textilien",cat_booksMedia:"Bücher & Medien",cat_documents:"Dokumente",
+cat_valuables:"Wertsachen",cat_sportsHobby:"Sport & Hobby",cat_babyKids:"Baby & Kinder",cat_other:"Sonstiges"},
+ko:{tagline:"국제 이사 시 세관·이사업체 제출용 상자별 물품 대장입니다.",
+disclaimer:"중요: CustomsNote는 물품을 기록하고 합산하는 도구일 뿐, 면세 여부나 세관의 판단은 하지 않습니다. 제출 전에 반드시 공식 규정과 세관·이사업체가 요구하는 정확한 양식을 확인하세요.",
+hintEmpty:"아직 항목이 없습니다. 1번 상자부터 시작해 각 물품의 중고 가치, 신품/중고 여부, 어느 화물로 보내는지 입력하세요. 위의 점검에서 세관·이사업체 양식에 보통 필요하지만 아직 비어 있는 항목을 알려줍니다.",
+addItem:"물품 추가",editItem:"물품 수정",save:"저장",cancel:"취소",edit:"수정",delete:"삭제",
+boxNo:"상자 번호",room:"방",category:"카테고리",itemName:"품목명",qty:"수량",
+condition:"신품 / 중고",used:"중고",newCond:"신품",acquiredYear:"취득 연도",
+usedValue:"중고 가치(1개)",replValue:"보험용 재조달 가치(1개)",
+serial:"시리얼 번호",proof:"증빙",proofReceipt:"영수증",proofPhoto:"사진",proofNone:"없음",
+division:"구분",divUnset:"(미설정)",divAccompanied:"동행 수하물",
+divMain:"본 화물",divLater:"후송",divTaxable:"과세 대상으로 별도 기재",divNotShip:"보내지 않음",
+memo:"메모",currency:"통화",language:"언어",search:"물품 검색",filterDivision:"구분으로 필터",
+all:"전체",totals:"합계",byDivision:"구분별",byBox:"상자별",grandTotal:"총합계",
+itemsCount:"개 항목",boxesCount:"개 상자",checkTitle:"제출 전 점검",
+warnNoValue:"중고 가치가 비어 있습니다",warnNoDivision:"구분이 설정되지 않았습니다",
+warnNewNoProof:"신품인데 영수증·사진 증빙이 없습니다",
+warnHighNoSerial:"고액 전자기기인데 시리얼 번호가 없습니다",warnNoBox:"상자 번호가 비어 있습니다",
+warnNone:"누락된 항목이 없습니다. 그래도 제출 전에 공식 양식을 확인하세요.",
+thresholdNote:"시리얼 번호 점검의 고액 기준: {amount} {currency}(1개 중고 가치).",
+printBtn:"목록 인쇄",csvBtn:"CSV 다운로드",csvBulkBtn:"구분별 CSV 일괄(Pro)",
+proofPrintBtn:"증빙 체크 목록 인쇄(Pro)",exportJson:"JSON 내보내기",importJson:"JSON 가져오기",
+freeInfo:"무료: 상자 {boxes}/{boxLimit}, 항목 {items}/{itemLimit}(CSV·인쇄 포함)",
+proOn:"Pro 활성화됨: 상자·항목 무제한.",
+limitMsg:"무료 한도에 도달했습니다(상자 10개·항목 100개). Pro로 한도가 해제됩니다.",
+proTitle:"CustomsNote Pro(1회 구매, ¥810)",
+proHint:"무료는 상자 10개·항목 100개까지이며 CSV와 인쇄를 포함합니다. Pro는 상자·항목 무제한, 구분별 CSV 일괄, 증빙 체크 목록 인쇄를 해제합니다. 라이선스 키는 구매 이메일로 도착하며 다른 기기에서도 사용할 수 있지만, 분실 시 복구할 수 없으니 그 이메일을 보관하세요.",
+alreadyHaveKey:"이미 라이선스 키를 가지고 계신가요? 여기를 누르세요",activate:"활성화",buy:"Pro 구매",
+buyUnavailable:"구매는 아직 열리지 않았습니다. 이미 라이선스 키가 있으면 여기에 입력할 수 있습니다.",
+licenseKeyPh:"구매 이메일의 라이선스 키",
+invalidLicense:"라이선스 키를 확인할 수 없습니다.",licenseOk:"Pro가 활성화되었습니다.",
+licenseUnavailable:"라이선스 서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+proFeatureNote:"CSV 헤더는 현재 언어로 출력되며 위의 구분 필터를 따릅니다.",
+footer:"데이터는 이 기기(브라우저 저장소)에만 저장되며 서버로 전송되지 않습니다. 네트워크 통신은 라이선스 확인뿐입니다. 브라우저 데이터를 지우면 삭제되므로 정기적으로 JSON 백업을 내보내세요. CustomsNote는 세관·세금 판단을 하지 않으니 공식 요구사항과 이사업체 양식을 직접 확인하세요.",
+signature:"서명",dateLabel:"날짜",nameLabel:"이름",printTitle:"상자별 물품 목록",
+proofChecklist:"증빙 체크 목록(영수증·사진·시리얼 번호)",
+confirmDelete:"이 항목을 삭제할까요?",imported:"{count}개 항목을 가져왔습니다.",
+importError:"이 파일을 가져올 수 없습니다. CustomsNote JSON 내보내기 파일을 선택하세요.",
+requiredName:"품목명을 입력하세요.",boxLabel:"상자 {box}",noBoxLabel:"(상자 번호 없음)",
+usedTotal:"중고 가치 합계",replTotal:"재조달 가치 합계",
+cat_electronics:"전자기기",cat_furniture:"가구",cat_kitchen:"주방·가전",
+cat_clothing:"의류·섬유",cat_booksMedia:"책·미디어",cat_documents:"문서",
+cat_valuables:"귀중품",cat_sportsHobby:"스포츠·취미",cat_babyKids:"유아·어린이",cat_other:"기타"},
+ja:{tagline:"国際移住の税関・引越し業者提出用の、箱別荷物台帳です。",
+disclaimer:"重要：CustomsNoteは荷物を記録・集計する道具であり、免税可否や税関の判断は一切しません。提出前に、公式のルールと税関・引越し業者が求める正確な書式を必ず確認してください。",
+hintEmpty:"まだ品目がありません。箱1から、各品目の中古価値、新品・中古、どの区分で送るかを入力してください。上のチェックで、税関・業者の書式で通常求められるのに未入力の項目をお知らせします。",
+addItem:"品目を追加",editItem:"品目を編集",save:"保存",cancel:"キャンセル",edit:"編集",delete:"削除",
+boxNo:"箱番号",room:"部屋",category:"カテゴリ",itemName:"品目名",qty:"数量",
+condition:"新品 / 中古",used:"中古",newCond:"新品",acquiredYear:"取得年",
+usedValue:"中古価値（1個）",replValue:"保険用再調達価値（1個）",
+serial:"シリアル番号",proof:"証明",proofReceipt:"領収書",proofPhoto:"写真",proofNone:"なし",
+division:"区分",divUnset:"（未設定）",divAccompanied:"同行手荷物",
+divMain:"本便",divLater:"後送",divTaxable:"課税対象として別掲",divNotShip:"送らない",
+memo:"メモ",currency:"通貨",language:"言語",search:"品目を検索",filterDivision:"区分で絞り込み",
+all:"すべて",totals:"合計",byDivision:"区分別",byBox:"箱別",grandTotal:"総合計",
+itemsCount:"品目",boxesCount:"箱",checkTitle:"提出前チェック",
+warnNoValue:"中古価値が空欄です",warnNoDivision:"区分が未設定です",
+warnNewNoProof:"新品なのに領収書・写真の証明がありません",
+warnHighNoSerial:"高額な電子機器なのにシリアル番号がありません",warnNoBox:"箱番号が空欄です",
+warnNone:"未入力の項目は見つかりませんでした。それでも提出前に公式書式を確認してください。",
+thresholdNote:"シリアル番号チェックの高額の目安：{amount} {currency}（中古価値1個あたり）。",
+printBtn:"リストを印刷",csvBtn:"CSVをダウンロード",csvBulkBtn:"区分別CSV一括（Pro）",
+proofPrintBtn:"証明チェック一覧を印刷（Pro）",exportJson:"JSON書き出し",importJson:"JSON読み込み",
+freeInfo:"無料：{boxes}/{boxLimit}箱、{items}/{itemLimit}品目（CSV・印刷含む）",
+proOn:"Pro有効：箱・品目とも無制限です。",
+limitMsg:"無料枠の上限に達しました（10箱・100品目）。Proで上限がなくなります。",
+proTitle:"CustomsNote Pro（買い切り ¥810）",
+proHint:"無料は10箱・100品目までで、CSVと印刷を含みます。Proで箱・品目無制限、区分別CSV一括、証明チェック一覧の印刷が解放されます。ライセンスキーは購入メールで届き、他の端末でも使えますが、なくすと復旧できないため購入メールを保管してください。",
+alreadyHaveKey:"すでにライセンスキーをお持ちの方はこちら",activate:"有効化",buy:"Proを購入",
+buyUnavailable:"購入はまだ開始していません。すでにライセンスキーをお持ちの方は、ここに入力できます。",
+licenseKeyPh:"購入メールに記載のライセンスキー",
+invalidLicense:"ライセンスキーを確認できませんでした。",licenseOk:"Proを有効化しました。",
+licenseUnavailable:"確認サーバーに接続できませんでした。通信を確認して再度お試しください。",
+proFeatureNote:"CSVのヘッダーは現在の言語で出力され、上の区分の絞り込みに従います。",
+footer:"データはこの端末内（ブラウザ保存）にのみ保存され、サーバーへ送信されることはありません。外部通信はライセンス確認のみです。ブラウザのデータを消すと消えるため、定期的にJSONで書き出して保管してください。CustomsNoteは税関・税務の判断をしません。公式の要件と業者の書式はご自身で確認してください。",
+signature:"署名",dateLabel:"日付",nameLabel:"氏名",printTitle:"箱別荷物リスト",
+proofChecklist:"証明チェック一覧（領収書・写真・シリアル番号）",
+confirmDelete:"この品目を削除しますか？",imported:"{count}品目を読み込みました。",
+importError:"このファイルを読み込めませんでした。CustomsNoteのJSON書き出しファイルを選んでください。",
+requiredName:"品目名を入力してください。",boxLabel:"箱{box}",noBoxLabel:"（箱番号なし）",
+usedTotal:"中古価値合計",replTotal:"再調達価値合計",
+cat_electronics:"電子機器",cat_furniture:"家具",cat_kitchen:"キッチン・家電",
+cat_clothing:"衣類・繊維",cat_booksMedia:"書籍・メディア",cat_documents:"書類",
+cat_valuables:"貴重品",cat_sportsHobby:"スポーツ・趣味",cat_babyKids:"ベビー・キッズ",cat_other:"その他"},
+es:{tagline:"Un registro de inventario por cajas para los trámites de aduana y la empresa de mudanzas.",
+disclaimer:"Importante: CustomsNote solo ayuda a registrar y sumar tus pertenencias. No decide si algo está exento de impuestos ni cómo lo tratará la aduana. Antes de entregar, comprueba siempre las normas oficiales y el formulario exacto que pide tu aduana o empresa de mudanzas.",
+hintEmpty:"Aún no hay artículos. Empieza con la caja 1: añade cada artículo con su valor de usado, si es nuevo o usado y en qué envío viaja. La comprobación de arriba señalará lo que un formulario de aduana o mudanzas suele pedir y aún falta.",
+addItem:"Añadir artículo",editItem:"Editar artículo",save:"Guardar",cancel:"Cancelar",edit:"Editar",delete:"Eliminar",
+boxNo:"N.º de caja",room:"Habitación",category:"Categoría",itemName:"Nombre del artículo",qty:"Cantidad",
+condition:"Nuevo / usado",used:"Usado",newCond:"Nuevo",acquiredYear:"Año de adquisición",
+usedValue:"Valor de usado (cada uno)",replValue:"Valor de reposición para el seguro (cada uno)",
+serial:"Número de serie",proof:"Prueba",proofReceipt:"Recibo",proofPhoto:"Foto",proofNone:"Ninguna",
+division:"Tipo de envío",divUnset:"(sin definir)",divAccompanied:"Equipaje acompañado",
+divMain:"Envío principal",divLater:"Envío posterior",divTaxable:"Listado aparte como imponible",divNotShip:"No se envía",
+memo:"Nota",currency:"Moneda",language:"Idioma",search:"Buscar artículos",filterDivision:"Filtrar por tipo de envío",
+all:"Todos",totals:"Totales",byDivision:"Por tipo de envío",byBox:"Por caja",grandTotal:"Total general",
+itemsCount:"artículos",boxesCount:"cajas",checkTitle:"Comprobaciones antes de entregar",
+warnNoValue:"El valor de usado está vacío",warnNoDivision:"El tipo de envío no está definido",
+warnNewNoProof:"Marcado como nuevo pero sin recibo ni foto",
+warnHighNoSerial:"Electrónica de alto valor sin número de serie",warnNoBox:"El número de caja está vacío",
+warnNone:"No se encontraron campos faltantes. Aun así, confirma el formulario oficial antes de entregar.",
+thresholdNote:"Umbral de alto valor para la comprobación del número de serie: {amount} {currency} (valor de usado por unidad).",
+printBtn:"Imprimir lista",csvBtn:"Descargar CSV",csvBulkBtn:"CSV por tipo de envío (Pro)",
+proofPrintBtn:"Imprimir lista de pruebas (Pro)",exportJson:"Exportar JSON",importJson:"Importar JSON",
+freeInfo:"Gratis: {boxes}/{boxLimit} cajas, {items}/{itemLimit} artículos (CSV e impresión incluidos)",
+proOn:"Pro activo: cajas y artículos ilimitados.",
+limitMsg:"Límite gratuito alcanzado (10 cajas / 100 artículos). Pro elimina el límite.",
+proTitle:"CustomsNote Pro (pago único, ¥810)",
+proHint:"La versión gratuita cubre hasta 10 cajas y 100 artículos, con CSV e impresión. Pro desbloquea cajas/artículos ilimitados, un CSV por tipo de envío y una lista de pruebas imprimible. Tu clave de licencia llega por el correo de compra, funciona también en tus otros dispositivos y no se puede recuperar si la pierdes: guarda ese correo.",
+alreadyHaveKey:"¿Ya tienes una clave de licencia? Toca aquí",activate:"Activar",buy:"Comprar Pro",
+buyUnavailable:"La compra aún no está abierta. Si ya tienes una clave de licencia, puedes introducirla aquí.",
+licenseKeyPh:"Clave de licencia de tu correo de compra",
+invalidLicense:"No se pudo validar esa clave.",licenseOk:"Pro activado.",
+licenseUnavailable:"Sin conexión con el servidor de licencias. Comprueba tu conexión e inténtalo de nuevo.",
+proFeatureNote:"El CSV usa el idioma actual en los encabezados y sigue el filtro de arriba.",
+footer:"Tus datos quedan en este dispositivo (almacenamiento del navegador) y nunca se envían a un servidor; la única comunicación de red es la validación de la licencia. Si borras los datos del navegador se eliminan, así que exporta una copia JSON con regularidad. CustomsNote no hace juicios aduaneros ni fiscales: confirma tú mismo los requisitos oficiales y el formulario de tu empresa de mudanzas.",
+signature:"Firma",dateLabel:"Fecha",nameLabel:"Nombre",printTitle:"Lista de embalaje por caja",
+proofChecklist:"Lista de pruebas (recibo / foto / número de serie)",
+confirmDelete:"¿Eliminar este artículo?",imported:"Se importaron {count} artículos.",
+importError:"No se pudo importar ese archivo. Elige una exportación JSON de CustomsNote.",
+requiredName:"Introduce el nombre del artículo.",boxLabel:"Caja {box}",noBoxLabel:"(sin número de caja)",
+usedTotal:"Total valor de usado",replTotal:"Total valor de reposición",
+cat_electronics:"Electrónica",cat_furniture:"Muebles",cat_kitchen:"Cocina y electrodomésticos",
+cat_clothing:"Ropa y textiles",cat_booksMedia:"Libros y medios",cat_documents:"Documentos",
+cat_valuables:"Objetos de valor",cat_sportsHobby:"Deporte y aficiones",cat_babyKids:"Bebé y niños",cat_other:"Otros"},
+zh:{tagline:"国际搬家时用于海关与搬家公司提交的按箱物品台账。",
+disclaimer:"重要：CustomsNote 仅帮助记录和汇总您的物品，不判断任何物品是否免税、也不判断海关如何处理。提交前请务必确认官方规定，以及海关或搬家公司要求的确切表格。",
+hintEmpty:"暂无物品。从1号箱开始，逐件填写二手价值、新品/二手、以及随哪批货物运输。上方的检查会提示海关或搬家公司表格通常需要、但尚未填写的项目。",
+addItem:"添加物品",editItem:"编辑物品",save:"保存",cancel:"取消",edit:"编辑",delete:"删除",
+boxNo:"箱号",room:"房间",category:"类别",itemName:"品名",qty:"数量",
+condition:"新品 / 二手",used:"二手",newCond:"新品",acquiredYear:"取得年份",
+usedValue:"二手价值（每件）",replValue:"保险用重置价值（每件）",
+serial:"序列号",proof:"证明",proofReceipt:"收据",proofPhoto:"照片",proofNone:"无",
+division:"运输区分",divUnset:"（未设置）",divAccompanied:"随身行李",
+divMain:"主运货物",divLater:"后送",divTaxable:"作为应税物品单独列示",divNotShip:"不运输",
+memo:"备注",currency:"货币",language:"语言",search:"搜索物品",filterDivision:"按运输区分筛选",
+all:"全部",totals:"合计",byDivision:"按运输区分",byBox:"按箱",grandTotal:"总计",
+itemsCount:"件物品",boxesCount:"个箱子",checkTitle:"提交前检查",
+warnNoValue:"二手价值为空",warnNoDivision:"未设置运输区分",
+warnNewNoProof:"标为新品但没有收据/照片证明",
+warnHighNoSerial:"高价值电子产品没有序列号",warnNoBox:"箱号为空",
+warnNone:"未发现缺失项目。即便如此，提交前仍请确认官方表格。",
+thresholdNote:"序列号检查的高价值门槛：{amount} {currency}（每件二手价值）。",
+printBtn:"打印清单",csvBtn:"下载 CSV",csvBulkBtn:"按区分批量 CSV（Pro）",
+proofPrintBtn:"打印证明检查清单（Pro）",exportJson:"导出 JSON",importJson:"导入 JSON",
+freeInfo:"免费：{boxes}/{boxLimit} 个箱子，{items}/{itemLimit} 件物品（含 CSV 与打印）",
+proOn:"Pro 已激活：箱子与物品不限数量。",
+limitMsg:"已达到免费上限（10 个箱子 / 100 件物品）。Pro 可解除上限。",
+proTitle:"CustomsNote Pro（一次性购买，¥810）",
+proHint:"免费版最多 10 个箱子、100 件物品，包含 CSV 与打印。Pro 解锁不限箱子/物品、按运输区分批量 CSV、以及可打印的证明检查清单。许可证密钥会通过购买邮件发送，也可在您的其他设备上使用，但丢失后无法恢复，请妥善保存该邮件。",
+alreadyHaveKey:"已经有许可证密钥？点这里",activate:"激活",buy:"购买 Pro",
+buyUnavailable:"购买尚未开放。如果您已经有许可证密钥，可以在此输入。",
+licenseKeyPh:"购买邮件中的许可证密钥",
+invalidLicense:"无法验证该许可证密钥。",licenseOk:"Pro 已激活。",
+licenseUnavailable:"无法连接许可证服务器，请检查网络后重试。",
+proFeatureNote:"CSV 表头使用当前语言，并遵循上方的运输区分筛选。",
+footer:"您的数据仅保存在本设备（浏览器存储）中，绝不发送到服务器；唯一的网络通信是许可证验证。清除浏览器数据会将其删除，请定期导出 JSON 备份。CustomsNote 不作海关或税务判断，请自行确认官方要求与搬家公司的表格。",
+signature:"签名",dateLabel:"日期",nameLabel:"姓名",printTitle:"按箱物品清单",
+proofChecklist:"证明检查清单（收据 / 照片 / 序列号）",
+confirmDelete:"删除这件物品？",imported:"已导入 {count} 件物品。",
+importError:"无法导入该文件。请选择 CustomsNote 导出的 JSON 文件。",
+requiredName:"请输入品名。",boxLabel:"箱 {box}",noBoxLabel:"（无箱号）",
+usedTotal:"二手价值合计",replTotal:"重置价值合计",
+cat_electronics:"电子产品",cat_furniture:"家具",cat_kitchen:"厨房与家电",
+cat_clothing:"衣物与纺织品",cat_booksMedia:"书籍与媒体",cat_documents:"文件",
+cat_valuables:"贵重物品",cat_sportsHobby:"运动与爱好",cat_babyKids:"母婴与儿童",cat_other:"其他"}
+};
+/*LOGIC_START*/
+function num(v){const n=parseFloat(v);return isFinite(n)?n:0}
+function hasValue(v){return v!==null&&v!==undefined&&String(v).trim()!==""&&isFinite(parseFloat(v))}
+function thresholdFor(currency){
+  if(currency==="JPY")return 50000;
+  if(currency==="KRW")return 500000;
+  if(currency==="CNY")return 3000;
+  return 500;
+}
+function distinctBoxes(items){
+  const s=new Set();
+  for(const it of items){const b=String(it.boxNo||"").trim();if(b)s.add(b)}
+  return s;
+}
+function itemWarnings(item,currency){
+  const w=[];
+  if(!String(item.boxNo||"").trim())w.push("warnNoBox");
+  if(!hasValue(item.usedValue))w.push("warnNoValue");
+  if(!item.division)w.push("warnNoDivision");
+  if(item.condition==="new"&&(!item.proof||item.proof==="none"))w.push("warnNewNoProof");
+  if(item.category==="electronics"&&hasValue(item.usedValue)
+     &&num(item.usedValue)>=thresholdFor(currency)
+     &&!String(item.serial||"").trim())w.push("warnHighNoSerial");
+  return w;
+}
+function allWarnings(items,currency){
+  const out=[];
+  for(const it of items)for(const code of itemWarnings(it,currency))out.push({id:it.id,name:it.name,code});
+  return out;
+}
+function totalsFor(items){
+  let used=0,repl=0,qty=0;
+  for(const it of items){const q=Math.max(0,num(it.qty)||0);qty+=q;
+    used+=q*num(it.usedValue);repl+=q*num(it.replValue)}
+  return{used,repl,qty,count:items.length};
+}
+function groupTotals(items,keyFn){
+  const map=new Map();
+  for(const it of items){const k=keyFn(it);
+    if(!map.has(k))map.set(k,[]);map.get(k).push(it)}
+  const out={};
+  for(const[k,list]of map)out[k]=totalsFor(list);
+  return out;
+}
+function canAdd(items,candidate,isPro,limits){
+  if(isPro)return{ok:true};
+  const lim=limits||{freeBoxLimit:10,freeItemLimit:100};
+  if(items.length+1>lim.freeItemLimit)return{ok:false,reason:"items"};
+  const boxes=distinctBoxes(items);
+  const b=String(candidate.boxNo||"").trim();
+  if(b&&!boxes.has(b)&&boxes.size+1>lim.freeBoxLimit)return{ok:false,reason:"boxes"};
+  return{ok:true};
+}
+function sanitizeCsvCell(v){
+  let s=v===null||v===undefined?"":String(v);
+  if(/^\s*[=+\-@\t\r]/.test(s))s="'"+s;
+  return s;
+}
+function csvEscape(v){
+  const s=sanitizeCsvCell(v);
+  return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+}
+function buildCsv(items,headers,rowFn){
+  const lines=[headers.map(csvEscape).join(",")];
+  for(const it of items)lines.push(rowFn(it).map(csvEscape).join(","));
+  return "\uFEFF"+lines.join("\r\n")+"\r\n";
+}
+function filterByDivision(items,division){
+  if(!division||division==="all")return items.slice();
+  if(division==="unset")return items.filter(it=>!it.division);
+  return items.filter(it=>it.division===division);
+}
+function validateImport(data){
+  if(!data||typeof data!=="object"||!Array.isArray(data.items))return null;
+  const items=[];
+  for(const raw of data.items){
+    if(!raw||typeof raw!=="object")continue;
+    items.push({
+      id:String(raw.id||("i"+Math.random().toString(36).slice(2,10))),
+      boxNo:String(raw.boxNo||""),room:String(raw.room||""),
+      category:CATEGORIES.includes(raw.category)?raw.category:"other",
+      name:String(raw.name||""),qty:Math.max(1,Math.round(num(raw.qty)||1)),
+      condition:raw.condition==="new"?"new":"used",
+      acquiredYear:String(raw.acquiredYear||""),
+      usedValue:hasValue(raw.usedValue)?String(num(raw.usedValue)):"",
+      replValue:hasValue(raw.replValue)?String(num(raw.replValue)):"",
+      serial:String(raw.serial||""),
+      proof:["receipt","photo"].includes(raw.proof)?raw.proof:"none",
+      division:DIVISIONS.includes(raw.division)?raw.division:"",
+      memo:String(raw.memo||"")});
+  }
+  return{items,currency:typeof data.currency==="string"?data.currency:""};
+}
+/*LOGIC_END*/
+
+const $=id=>document.getElementById(id);
+const LS_KEY="customsnote-v1";
+let state={lang:"en",currency:"USD",items:[],licenseKey:"",licenseValidatedAt:""};
+try{const raw=localStorage.getItem(LS_KEY);if(raw)state=Object.assign(state,JSON.parse(raw))}catch(e){}
+if(!I18N[state.lang])state.lang=(navigator.language||"en").slice(0,2);
+if(!I18N[state.lang])state.lang="en";
+let editingId=null;
+function t(){return I18N[state.lang]}
+function fmt(template,vars){return template.replace(/\{(\w+)\}/g,(m,k)=>vars[k]!==undefined?vars[k]:m)}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}}
+function isPro(){if(!state.licenseKey||!state.licenseValidatedAt)return false;
+  const age=Date.now()-new Date(state.licenseValidatedAt).getTime();
+  return age>=0&&age<=7*864e5}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function money(n){return n.toLocaleString(state.lang==="zh"?"zh-CN":state.lang,{maximumFractionDigits:2})}
+function divLabel(d){const x=t();return d?x["div"+d[0].toUpperCase()+d.slice(1)]:x.divUnset}
+function showNotice(msg,isErr){const n=$("notice");n.textContent=msg;
+  n.className="notice"+(isErr?" err":"");n.style.display="block";
+  clearTimeout(showNotice._t);showNotice._t=setTimeout(()=>n.style.display="none",6000)}
+
+function fillSelects(){
+  const x=t();
+  $("fCat").innerHTML=CATEGORIES.map(c=>`<option value="${c}">${esc(x["cat_"+c])}</option>`).join("");
+  const divOpts=`<option value="">${esc(x.divUnset)}</option>`+
+    DIVISIONS.map(d=>`<option value="${d}">${esc(divLabel(d))}</option>`).join("");
+  $("fDiv").innerHTML=divOpts;
+  $("filterDiv").innerHTML=`<option value="all">${esc(x.all)}</option>`+divOpts.replace('value=""','value="unset"');
+  document.querySelectorAll("[data-l]").forEach(el=>{el.textContent=x[el.dataset.l]||el.dataset.l});
+}
+function render(){
+  const x=t();document.documentElement.lang=state.lang;
+  $("tagline").textContent=x.tagline;$("disclaimer").textContent=x.disclaimer;
+  $("langLabel").textContent=x.language;$("curLabel").textContent=x.currency;
+  $("langSel").value=state.lang;$("curSel").value=state.currency;
+  $("totalsTitle").textContent=x.totals;$("checkTitle").textContent=x.checkTitle;
+  $("formTitle").textContent=editingId?x.editItem:x.addItem;
+  $("saveBtn").textContent=editingId?x.save:x.addItem;
+  $("cancelEditBtn").textContent=x.cancel;
+  $("cancelEditBtn").style.display=editingId?"":"none";
+  $("printBtn").textContent=x.printBtn;$("csvBtn").textContent=x.csvBtn;
+  $("csvBulkBtn").textContent=x.csvBulkBtn;$("proofPrintBtn").textContent=x.proofPrintBtn;
+  $("exportBtn").textContent=x.exportJson;$("importLabel").textContent=x.importJson;
+  $("proFeatureNote").textContent=x.proFeatureNote;
+  $("proTitle").textContent=x.proTitle;$("proHint").textContent=x.proHint;
+  $("alreadyHaveKey").textContent=x.alreadyHaveKey;
+  $("activateBtn").textContent=x.activate;$("buyLink").textContent=x.buy;
+  $("licenseKey").placeholder=x.licenseKeyPh;$("footer").textContent=x.footer;
+  const buyOk=CONFIG.polarPurchaseUrl.startsWith("http");
+  $("buyLink").href=buyOk?CONFIG.polarPurchaseUrl:"#";
+  $("buyLink").style.opacity=buyOk?"":"0.45";
+  $("buyLink").style.pointerEvents=buyOk?"":"none";
+  $("buyNote").textContent=buyOk?"":x.buyUnavailable;
+  $("csvBulkBtn").disabled=!isPro();$("proofPrintBtn").disabled=!isPro();
+  const boxes=distinctBoxes(state.items).size;
+  $("freeInfo").textContent=isPro()?x.proOn:fmt(x.freeInfo,
+    {boxes,boxLimit:CONFIG.freeBoxLimit,items:state.items.length,itemLimit:CONFIG.freeItemLimit});
+  $("thresholdNote").textContent=fmt(x.thresholdNote,
+    {amount:money(thresholdFor(state.currency)),currency:state.currency});
+  // totals
+  const grand=totalsFor(state.items);
+  const byDiv=groupTotals(state.items,it=>it.division||"unset");
+  const byBox=groupTotals(state.items,it=>String(it.boxNo||"").trim()||"");
+  const row=(label,v)=>`<tr><td>${esc(label)}</td><td>${v.count} ${esc(x.itemsCount)}</td>`+
+    `<td>${esc(x.usedTotal)}: ${money(v.used)} ${esc(state.currency)}</td>`+
+    `<td>${esc(x.replTotal)}: ${money(v.repl)} ${esc(state.currency)}</td></tr>`;
+  let th=`<p><strong>${esc(x.grandTotal)}:</strong> ${grand.count} ${esc(x.itemsCount)} / ${boxes} ${esc(x.boxesCount)} — `+
+    `${esc(x.usedTotal)}: ${money(grand.used)} ${esc(state.currency)} / ${esc(x.replTotal)}: ${money(grand.repl)} ${esc(state.currency)}</p>`;
+  if(state.items.length){
+    th+=`<h4>${esc(x.byDivision)}</h4><table>`+
+      Object.keys(byDiv).sort().map(k=>row(k==="unset"?x.divUnset:divLabel(k),byDiv[k])).join("")+`</table>`;
+    th+=`<h4>${esc(x.byBox)}</h4><table>`+
+      Object.keys(byBox).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
+        .map(k=>row(k?fmt(x.boxLabel,{box:k}):x.noBoxLabel,byBox[k])).join("")+`</table>`;
+  }
+  $("totals").innerHTML=th;
+  // warnings
+  const warns=allWarnings(state.items,state.currency);
+  $("warnings").innerHTML=!state.items.length?`<p class="muted">${esc(x.hintEmpty)}</p>`
+    :warns.length?`<ul class="warn">`+warns.map(w=>
+      `<li><strong>${esc(w.name||"—")}</strong>: ${esc(x[w.code])}</li>`).join("")+`</ul>`
+    :`<p>${esc(x.warnNone)}</p>`;
+  renderList();
+}
+function visibleItems(){
+  const q=$("searchBox").value.trim().toLowerCase();
+  let list=filterByDivision(state.items,$("filterDiv").value);
+  if(q)list=list.filter(it=>[it.name,it.boxNo,it.room,it.serial,it.memo]
+    .some(v=>String(v||"").toLowerCase().includes(q)));
+  return list.slice().sort((a,b)=>
+    String(a.boxNo).localeCompare(String(b.boxNo),undefined,{numeric:true})||
+    String(a.name).localeCompare(String(b.name)));
+}
+function renderList(){
+  const x=t();const list=visibleItems();
+  if(!list.length){$("list").innerHTML=`<p class="muted">${esc(x.hintEmpty)}</p>`;return}
+  let html="",curBox=null;
+  for(const it of list){
+    const b=String(it.boxNo||"").trim();
+    if(b!==curBox){if(curBox!==null)html+="</table>";
+      curBox=b;html+=`<h4>${esc(b?fmt(x.boxLabel,{box:b}):x.noBoxLabel)}</h4><table>`}
+    const w=itemWarnings(it,state.currency);
+    html+=`<tr><td><strong>${esc(it.name)}</strong> ×${esc(it.qty)}<br>`+
+      `<span class="muted">${esc(x["cat_"+it.category]||it.category)}${it.room?" / "+esc(it.room):""} · `+
+      `${esc(it.condition==="new"?x.newCond:x.used)}${it.acquiredYear?" · "+esc(it.acquiredYear):""}</span><br>`+
+      `<span class="chip">${esc(divLabel(it.division))}</span>`+
+      (hasValue(it.usedValue)?`<span class="chip">${esc(x.usedValue)}: ${money(num(it.usedValue))} ${esc(state.currency)}</span>`:"")+
+      (it.serial?`<span class="chip">${esc(x.serial)}: ${esc(it.serial)}</span>`:"")+
+      w.map(c=>`<span class="chip alert">${esc(x[c])}</span>`).join("")+
+      (it.memo?`<br><span class="muted">${esc(it.memo)}</span>`:"")+
+      `</td><td style="white-space:nowrap"><button type="button" class="small secondary" data-edit="${esc(it.id)}">${esc(x.edit)}</button> `+
+      `<button type="button" class="small secondary" data-del="${esc(it.id)}">${esc(x.delete)}</button></td></tr>`;
+  }
+  html+="</table>";$("list").innerHTML=html;
+  $("list").querySelectorAll("[data-edit]").forEach(btn=>btn.onclick=()=>startEdit(btn.dataset.edit));
+  $("list").querySelectorAll("[data-del]").forEach(btn=>btn.onclick=()=>{
+    if(confirm(t().confirmDelete)){state.items=state.items.filter(i=>i.id!==btn.dataset.del);
+      if(editingId===btn.dataset.del)resetForm();save();render()}});
+}
+function resetForm(){editingId=null;$("itemForm").reset();$("fQty").value=1;render()}
+function startEdit(id){
+  const it=state.items.find(i=>i.id===id);if(!it)return;editingId=id;
+  $("fBox").value=it.boxNo;$("fRoom").value=it.room;$("fCat").value=it.category;
+  $("fName").value=it.name;$("fQty").value=it.qty;$("fCond").value=it.condition;
+  $("fYear").value=it.acquiredYear;$("fUsedVal").value=it.usedValue;
+  $("fReplVal").value=it.replValue;$("fSerial").value=it.serial;
+  $("fProof").value=it.proof;$("fDiv").value=it.division;$("fMemo").value=it.memo;
+  render();window.scrollTo({top:0,behavior:"smooth"});
+}
+$("itemForm").addEventListener("submit",e=>{
+  e.preventDefault();const x=t();
+  const item={id:editingId||("i"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),
+    boxNo:$("fBox").value.trim(),room:$("fRoom").value.trim(),category:$("fCat").value,
+    name:$("fName").value.trim(),qty:Math.max(1,Math.round(num($("fQty").value)||1)),
+    condition:$("fCond").value,acquiredYear:$("fYear").value.trim(),
+    usedValue:$("fUsedVal").value.trim(),replValue:$("fReplVal").value.trim(),
+    serial:$("fSerial").value.trim(),proof:$("fProof").value,
+    division:$("fDiv").value,memo:$("fMemo").value.trim()};
+  if(!item.name){showNotice(x.requiredName,true);return}
+  if(editingId){state.items=state.items.map(i=>i.id===editingId?item:i)}
+  else{const chk=canAdd(state.items,item,isPro(),CONFIG);
+    if(!chk.ok){showNotice(x.limitMsg,true);return}
+    state.items.push(item)}
+  save();resetForm();
+});
+$("cancelEditBtn").onclick=resetForm;
+$("langSel").onchange=e=>{state.lang=e.target.value;save();fillSelects();render()};
+$("curSel").onchange=e=>{state.currency=e.target.value;save();render()};
+$("searchBox").oninput=renderList;$("filterDiv").onchange=renderList;
+function csvHeaders(){const x=t();return[x.boxNo,x.room,x.category,x.itemName,x.qty,
+  x.condition,x.acquiredYear,x.usedValue,x.replValue,x.serial,x.proof,x.division,x.memo,x.currency]}
+function csvRow(it){const x=t();return[it.boxNo,it.room,x["cat_"+it.category]||it.category,
+  it.name,it.qty,it.condition==="new"?x.newCond:x.used,it.acquiredYear,it.usedValue,
+  it.replValue,it.serial,it.proof==="receipt"?x.proofReceipt:it.proof==="photo"?x.proofPhoto:x.proofNone,
+  divLabel(it.division),it.memo,state.currency]}
+function download(name,content,type){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain;charset=utf-8"}));
+  a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+$("csvBtn").onclick=()=>download("customsnote.csv",
+  buildCsv(visibleItems(),csvHeaders(),csvRow),"text/csv;charset=utf-8");
+$("csvBulkBtn").onclick=()=>{if(!isPro())return;
+  [...DIVISIONS,"unset"].forEach((d,i)=>{
+    const list=filterByDivision(state.items,d==="unset"?"unset":d);
+    if(list.length)setTimeout(()=>download("customsnote-"+d+".csv",
+      buildCsv(list,csvHeaders(),csvRow),"text/csv;charset=utf-8"),i*350)})};
+$("exportBtn").onclick=()=>download("customsnote.json",
+  JSON.stringify({app:"CustomsNote",version:1,currency:state.currency,items:state.items},null,2),
+  "application/json");
+$("importFile").onchange=e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  f.text().then(txt=>{let data;try{data=JSON.parse(txt)}catch(err){data=null}
+    const v=validateImport(data);
+    if(!v){showNotice(t().importError,true);return}
+    state.items=v.items;
+    if(v.currency&&[...$("curSel").options].some(o=>o.value===v.currency))state.currency=v.currency;
+    save();resetForm();showNotice(fmt(t().imported,{count:v.items.length}))});
+};
+function printTable(items,proofOnly){
+  const x=t();
+  const sorted=items.slice().sort((a,b)=>
+    String(a.boxNo).localeCompare(String(b.boxNo),undefined,{numeric:true}));
+  let html=`<h2>${esc(proofOnly?x.proofChecklist:x.printTitle)} — CustomsNote</h2>`+
+    `<p>${esc(x.disclaimer)}</p>`;
+  let curBox=null;
+  for(const it of sorted){
+    const b=String(it.boxNo||"").trim();
+    if(b!==curBox){if(curBox!==null)html+="</table>";curBox=b;
+      html+=`<h3>${esc(b?fmt(x.boxLabel,{box:b}):x.noBoxLabel)}</h3><table><tr>`+
+      [x.itemName,x.qty,x.condition,x.acquiredYear,x.usedValue,x.replValue,x.serial,x.proof,x.division]
+        .map(h=>`<th>${esc(h)}</th>`).join("")+"</tr>"}
+    html+=`<tr><td>${esc(it.name)}<br><span class="muted">${esc(x["cat_"+it.category]||it.category)}${it.room?" / "+esc(it.room):""}</span></td>`+
+      `<td>${esc(it.qty)}</td><td>${esc(it.condition==="new"?x.newCond:x.used)}</td>`+
+      `<td>${esc(it.acquiredYear)}</td><td>${hasValue(it.usedValue)?money(num(it.usedValue)):""}</td>`+
+      `<td>${hasValue(it.replValue)?money(num(it.replValue)):""}</td>`+
+      `<td>${esc(it.serial)}</td>`+
+      `<td>${esc(it.proof==="receipt"?x.proofReceipt:it.proof==="photo"?x.proofPhoto:x.proofNone)}</td>`+
+      `<td>${esc(divLabel(it.division))}</td></tr>`;
+  }
+  if(curBox!==null)html+="</table>";
+  const g=totalsFor(items);
+  html+=`<p><strong>${esc(x.grandTotal)}:</strong> ${g.count} ${esc(x.itemsCount)} — `+
+    `${esc(x.usedTotal)}: ${money(g.used)} ${esc(state.currency)} / `+
+    `${esc(x.replTotal)}: ${money(g.repl)} ${esc(state.currency)}</p>`+
+    `<div class="sig"><div>${esc(x.nameLabel)}</div><div>${esc(x.signature)}</div><div>${esc(x.dateLabel)}</div></div>`;
+  $("printArea").innerHTML=html;window.print();
+}
+$("printBtn").onclick=()=>printTable(visibleItems(),false);
+$("proofPrintBtn").onclick=()=>{if(isPro())printTable(state.items,true)};
+
+async function validateLicense(key){
+  if(!CONFIG.polarOrganizationId||!CONFIG.polarBenefitId)return"unavailable";
+  try{
+    const res=await fetch("https://api.polar.sh/v1/customer-portal/license-keys/validate",
+      {method:"POST",headers:{"Content-Type":"application/json"},
+       body:JSON.stringify({key:key.trim(),organization_id:CONFIG.polarOrganizationId,
+         benefit_id:CONFIG.polarBenefitId})});
+    if(res.status===200){const d=await res.json().catch(()=>({}));
+      return d.status==="granted"||d.valid?"granted":"invalid"}
+    if(res.status===404||res.status===422)return"invalid";
+    return"unavailable";
+  }catch(e){return"unavailable"}
+}
+$("alreadyHaveKey").addEventListener("click",e=>{e.preventDefault();
+  const el=$("licenseKey");el.scrollIntoView({behavior:"smooth",block:"center"});el.focus()});
+$("activateBtn").onclick=async()=>{
+  const key=$("licenseKey").value.trim();if(!key)return;
+  const r=await validateLicense(key);
+  if(r==="granted"){state.licenseKey=key;state.licenseValidatedAt=new Date().toISOString();
+    save();showNotice(t().licenseOk);render()}
+  else showNotice(r==="invalid"?t().invalidLicense:t().licenseUnavailable,true);
+};
+(async()=>{if(state.licenseKey){const r=await validateLicense(state.licenseKey);
+  if(r==="granted"){state.licenseValidatedAt=new Date().toISOString();save();render()}
+  else if(r==="invalid"){state.licenseKey="";state.licenseValidatedAt="";save();render()}}})();
+fillSelects();render();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
